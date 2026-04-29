@@ -14,11 +14,11 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="请选择状态" clearable>
-            <el-option label="待确认" value="PENDING" />
-            <el-option label="已确认" value="CONFIRMED" />
-            <el-option label="进行中" value="IN_PROGRESS" />
-            <el-option label="已完成" value="COMPLETED" />
-            <el-option label="已取消" value="CANCELLED" />
+            <el-option label="待确认" :value="1" />
+            <el-option label="已确认" :value="2" />
+            <el-option label="进行中" :value="3" />
+            <el-option label="已完成" :value="4" />
+            <el-option label="已取消" :value="5" />
           </el-select>
         </el-form-item>
         <el-form-item label="预约日期">
@@ -60,13 +60,13 @@
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleView(row)">查看</el-button>
-            <el-button type="warning" link size="small" @click="handleUpdateStatus(row)" v-if="row.status === 'PENDING'">
+            <el-button type="warning" link size="small" @click="handleUpdateStatus(row, 2)" v-if="row.status === 1">
               确认
             </el-button>
-            <el-button type="success" link size="small" @click="handleUpdateStatus(row, 'IN_PROGRESS')" v-if="row.status === 'CONFIRMED'">
+            <el-button type="success" link size="small" @click="handleUpdateStatus(row, 3)" v-if="row.status === 2">
               开始就诊
             </el-button>
-            <el-button type="danger" link size="small" @click="handleCancel(row)" v-if="row.status === 'PENDING' || row.status === 'CONFIRMED'">
+            <el-button type="danger" link size="small" @click="handleCancel(row)" v-if="row.status === 1 || row.status === 2">
               取消
             </el-button>
           </template>
@@ -89,31 +89,57 @@
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="宠物ID" prop="petId">
-            <el-select v-model="form.petId" placeholder="请选择宠物" filterable>
-              <el-option v-for="pet in pets" :key="pet.id" :label="pet.name" :value="pet.id" />
+            <el-form-item label="宠物主人" prop="ownerId">
+            <el-select 
+              v-model="form.ownerId" 
+              placeholder="请先选择主人" 
+              filterable
+              style="width: 100%"
+              @change="handleOwnerChange"
+            >
+              <el-option 
+                v-for="owner in owners" 
+                :key="owner.id" 
+                :label="owner.name + ' - ' + owner.phone" 
+                :value="owner.id" 
+              />
             </el-select>
           </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="主人ID" prop="ownerId">
-            <el-select v-model="form.ownerId" placeholder="请选择主人" filterable>
-              <el-option v-for="owner in owners" :key="owner.id" :label="owner.name + ' - ' + owner.phone" :value="owner.id" />
+            <el-form-item label="选择宠物" prop="petId">
+            <el-select 
+              v-model="form.petId" 
+              placeholder="选择主人后自动加载" 
+              filterable
+              style="width: 100%"
+              :disabled="!form.ownerId"
+              :loading="loadingPets"
+            >
+              <el-option 
+                v-for="pet in filteredPets" 
+                :key="pet.id" 
+                :label="pet.name + ' (' + getPetLabel(pet) + ')'" 
+                :value="pet.id" 
+              />
             </el-select>
+            <el-text v-if="form.ownerId && filteredPets.length === 0" type="warning" size="small">
+              该主人暂无宠物
+            </el-text>
           </el-form-item>
           </el-col>
         </el-row>
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="科室" prop="departmentId">
-            <el-select v-model="form.departmentId" placeholder="请选择科室">
+            <el-select v-model="form.departmentId" placeholder="请选择科室" style="width: 100%">
               <el-option v-for="dept in departments" :key="dept.id" :label="dept.name" :value="dept.id" />
             </el-select>
           </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="预约医生" prop="doctorId">
-            <el-select v-model="form.doctorId" placeholder="请选择医生" filterable>
+            <el-select v-model="form.doctorId" placeholder="请选择医生" filterable style="width: 100%">
               <el-option v-for="doctor in doctors" :key="doctor.id" :label="doctor.name" :value="doctor.id" />
             </el-select>
           </el-form-item>
@@ -127,6 +153,7 @@
               type="date"
               placeholder="选择日期"
               value-format="YYYY-MM-DD"
+              :disabled-date="disabledDate"
               style="width: 100%"
             />
           </el-form-item>
@@ -165,7 +192,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
+        <el-button type="primary" @click="handleSubmit" :loading="submitting">确定</el-button>
       </template>
     </el-dialog>
 
@@ -200,13 +227,17 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import dayjs from 'dayjs'
 import {
   getAppointments, createAppointment, updateAppointmentStatus
 } from '@/api/appointment'
+import { getPetOwners, getPetsByOwnerId } from '@/api/pet'
 
 const loading = ref(false)
+const loadingPets = ref(false)
+const submitting = ref(false)
 const appointments = ref([])
 const dialogVisible = ref(false)
 const detailVisible = ref(false)
@@ -220,7 +251,7 @@ const doctors = ref([])
 
 const searchForm = reactive({
   petName: '',
-  status: '',
+  status: null,
   appointmentDate: ''
 })
 
@@ -243,11 +274,26 @@ const form = reactive({
 })
 
 const rules = {
+  ownerId: [{ required: true, message: '请选择宠物主人', trigger: 'change' }],
   petId: [{ required: true, message: '请选择宠物', trigger: 'change' }],
-  ownerId: [{ required: true, message: '请选择主人', trigger: 'change' }],
   departmentId: [{ required: true, message: '请选择科室', trigger: 'change' }],
   appointmentDate: [{ required: true, message: '请选择预约日期', trigger: 'change' }],
   appointmentTime: [{ required: true, message: '请选择预约时间', trigger: 'change' }]
+}
+
+const filteredPets = computed(() => {
+  if (!form.ownerId) return []
+  return pets.value
+})
+
+const getPetLabel = (pet) => {
+  const breed = pet.breed || '未知品种'
+  const species = pet.species === 'DOG' ? '狗' : pet.species === 'CAT' ? '猫' : pet.species || ''
+  return species ? `${species} - ${breed}` : breed
+}
+
+const disabledDate = (time) => {
+  return time.getTime() < Date.now() - 8.64e7
 }
 
 const getTypeTagType = (type) => {
@@ -272,24 +318,51 @@ const getTypeLabel = (type) => {
 
 const getStatusTagType = (status) => {
   const types = {
-    PENDING: 'warning',
-    CONFIRMED: 'primary',
-    IN_PROGRESS: 'info',
-    COMPLETED: 'success',
-    CANCELLED: 'danger'
+    1: 'warning',
+    2: 'primary',
+    3: 'info',
+    4: 'success',
+    5: 'danger'
   }
   return types[status] || 'info'
 }
 
 const getStatusLabel = (status) => {
   const labels = {
-    PENDING: '待确认',
-    CONFIRMED: '已确认',
-    IN_PROGRESS: '进行中',
-    COMPLETED: '已完成',
-    CANCELLED: '已取消'
+    1: '待确认',
+    2: '已确认',
+    3: '进行中',
+    4: '已完成',
+    5: '已取消'
   }
   return labels[status] || status
+}
+
+const handleOwnerChange = async (ownerId) => {
+  if (!ownerId) {
+    pets.value = []
+    form.petId = null
+    return
+  }
+  
+  loadingPets.value = true
+  form.petId = null
+  
+  try {
+    const res = await getPetsByOwnerId(ownerId)
+    pets.value = res.data || []
+    
+    if (pets.value.length === 0) {
+      ElMessage.warning('该主人暂无宠物，请先添加宠物')
+    } else if (pets.value.length === 1) {
+      form.petId = pets.value[0].id
+    }
+  } catch (error) {
+    ElMessage.error('加载宠物列表失败')
+    console.error('加载宠物列表失败:', error)
+  } finally {
+    loadingPets.value = false
+  }
 }
 
 const fetchData = async () => {
@@ -305,13 +378,22 @@ const fetchData = async () => {
   }
 }
 
+const fetchOwners = async () => {
+  try {
+    const res = await getPetOwners()
+    owners.value = res.data || []
+  } catch (error) {
+    console.error('获取主人列表失败:', error)
+  }
+}
+
 const handleSearch = () => {
   fetchData()
 }
 
 const handleReset = () => {
   searchForm.petName = ''
-  searchForm.status = ''
+  searchForm.status = null
   searchForm.appointmentDate = ''
   fetchData()
 }
@@ -329,6 +411,7 @@ const handleAdd = () => {
     symptoms: '',
     remark: ''
   })
+  pets.value = []
   dialogVisible.value = true
 }
 
@@ -337,7 +420,7 @@ const handleView = (row) => {
   detailVisible.value = true
 }
 
-const handleUpdateStatus = async (row, status = 'CONFIRMED') => {
+const handleUpdateStatus = async (row, status) => {
   try {
     await ElMessageBox.confirm(
       `确定要将预约状态更新为"${getStatusLabel(status)}"吗？`,
@@ -357,7 +440,7 @@ const handleUpdateStatus = async (row, status = 'CONFIRMED') => {
 const handleCancel = async (row) => {
   try {
     await ElMessageBox.confirm('确定要取消该预约吗？', '提示', { type: 'warning' })
-    await updateAppointmentStatus(row.id, 'CANCELLED')
+    await updateAppointmentStatus(row.id, 5)
     ElMessage.success('预约已取消')
     fetchData()
   } catch (error) {
@@ -371,6 +454,7 @@ const handleSubmit = async () => {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   
+  submitting.value = true
   try {
     await createAppointment(form)
     ElMessage.success('预约创建成功')
@@ -378,11 +462,14 @@ const handleSubmit = async () => {
     fetchData()
   } catch (error) {
     ElMessage.error('创建失败：' + (error.message || '未知错误'))
+  } finally {
+    submitting.value = false
   }
 }
 
 onMounted(() => {
   fetchData()
+  fetchOwners()
 })
 </script>
 
