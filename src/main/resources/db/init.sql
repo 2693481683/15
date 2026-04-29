@@ -1,0 +1,327 @@
+CREATE DATABASE IF NOT EXISTS pet_hospital DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE pet_hospital;
+
+CREATE TABLE IF NOT EXISTS department (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT '科室名称',
+    description VARCHAR(500) COMMENT '科室描述',
+    status VARCHAR(20) DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE-启用, INACTIVE-禁用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='科室表';
+
+CREATE TABLE IF NOT EXISTS user (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
+    password VARCHAR(255) NOT NULL COMMENT '密码',
+    name VARCHAR(50) NOT NULL COMMENT '姓名',
+    gender VARCHAR(10) COMMENT '性别',
+    phone VARCHAR(20) COMMENT '电话',
+    email VARCHAR(100) COMMENT '邮箱',
+    role VARCHAR(20) DEFAULT 'USER' COMMENT '角色: ADMIN-管理员, DOCTOR-医生, NURSE-护士, PHARMACIST-药师, USER-普通用户',
+    department_id BIGINT COMMENT '所属科室ID',
+    status VARCHAR(20) DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE-启用, INACTIVE-禁用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (department_id) REFERENCES department(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
+
+CREATE TABLE IF NOT EXISTS pet_owner (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL COMMENT '主人姓名',
+    gender VARCHAR(10) COMMENT '性别',
+    phone VARCHAR(20) NOT NULL COMMENT '联系电话',
+    email VARCHAR(100) COMMENT '邮箱',
+    address VARCHAR(255) COMMENT '地址',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='宠物主人表';
+
+CREATE TABLE IF NOT EXISTS pet (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    owner_id BIGINT NOT NULL COMMENT '主人ID',
+    name VARCHAR(50) NOT NULL COMMENT '宠物名称',
+    species VARCHAR(50) COMMENT '物种: DOG-狗, CAT-猫, BIRD-鸟, OTHER-其他',
+    breed VARCHAR(100) COMMENT '品种',
+    gender VARCHAR(10) COMMENT '性别',
+    birth_date DATE COMMENT '出生日期',
+    weight DECIMAL(10,2) COMMENT '体重(kg)',
+    color VARCHAR(50) COMMENT '毛色',
+    status VARCHAR(20) DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE-正常, INACTIVE-已注销',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (owner_id) REFERENCES pet_owner(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='宠物表';
+
+CREATE TABLE IF NOT EXISTS appointment (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    pet_id BIGINT NOT NULL COMMENT '宠物ID',
+    owner_id BIGINT NOT NULL COMMENT '主人ID',
+    department_id BIGINT NOT NULL COMMENT '科室ID',
+    doctor_id BIGINT COMMENT '预约医生ID',
+    appointment_date DATE NOT NULL COMMENT '预约日期',
+    appointment_time TIME NOT NULL COMMENT '预约时间',
+    appointment_type VARCHAR(50) COMMENT '预约类型: ROUTINE-常规检查, EMERGENCY-急诊, FOLLOW_UP-复诊, VACCINATION-疫苗接种',
+    symptoms TEXT COMMENT '症状描述',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待确认, CONFIRMED-已确认, IN_PROGRESS-进行中, COMPLETED-已完成, CANCELLED-已取消',
+    remark VARCHAR(500) COMMENT '备注',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pet(id),
+    FOREIGN KEY (owner_id) REFERENCES pet_owner(id),
+    FOREIGN KEY (department_id) REFERENCES department(id),
+    FOREIGN KEY (doctor_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预约表';
+
+CREATE TABLE IF NOT EXISTS medical_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    pet_id BIGINT NOT NULL COMMENT '宠物ID',
+    owner_id BIGINT NOT NULL COMMENT '主人ID',
+    appointment_id BIGINT COMMENT '预约ID',
+    doctor_id BIGINT NOT NULL COMMENT '接诊医生ID',
+    visit_date DATE NOT NULL COMMENT '就诊日期',
+    chief_complaint TEXT COMMENT '主诉',
+    present_illness TEXT COMMENT '现病史',
+    past_history TEXT COMMENT '既往病史',
+    physical_examination TEXT COMMENT '体格检查',
+    auxiliary_examination TEXT COMMENT '辅助检查',
+    diagnosis TEXT COMMENT '诊断结果',
+    treatment_plan TEXT COMMENT '治疗方案',
+    status VARCHAR(20) DEFAULT 'IN_PROGRESS' COMMENT '状态: IN_PROGRESS-治疗中, COMPLETED-已完成, DISCHARGED-已出院',
+    total_amount DECIMAL(10,2) DEFAULT 0.00 COMMENT '总金额',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (pet_id) REFERENCES pet(id),
+    FOREIGN KEY (owner_id) REFERENCES pet_owner(id),
+    FOREIGN KEY (appointment_id) REFERENCES appointment(id),
+    FOREIGN KEY (doctor_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='病历表';
+
+CREATE TABLE IF NOT EXISTS drug (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT '药品名称',
+    code VARCHAR(50) COMMENT '药品编码',
+    category VARCHAR(50) COMMENT '药品分类',
+    specification VARCHAR(100) COMMENT '规格',
+    unit VARCHAR(20) COMMENT '单位',
+    manufacturer VARCHAR(100) COMMENT '生产厂家',
+    purchase_price DECIMAL(10,2) COMMENT '进货价',
+    sale_price DECIMAL(10,2) COMMENT '售价',
+    stock_quantity INT DEFAULT 0 COMMENT '库存数量',
+    min_stock INT DEFAULT 10 COMMENT '最低库存',
+    expiry_date DATE COMMENT '有效期',
+    status VARCHAR(20) DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE-正常, INACTIVE-停用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='药品表';
+
+CREATE TABLE IF NOT EXISTS prescription (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    medical_record_id BIGINT NOT NULL COMMENT '病历ID',
+    doctor_id BIGINT NOT NULL COMMENT '开方医生ID',
+    prescription_date DATE NOT NULL COMMENT '开方日期',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待审核, APPROVED-已审核, DISPENSED-已发药',
+    total_amount DECIMAL(10,2) DEFAULT 0.00 COMMENT '总金额',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (medical_record_id) REFERENCES medical_record(id),
+    FOREIGN KEY (doctor_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处方表';
+
+CREATE TABLE IF NOT EXISTS prescription_item (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    prescription_id BIGINT NOT NULL COMMENT '处方ID',
+    drug_id BIGINT NOT NULL COMMENT '药品ID',
+    quantity INT NOT NULL COMMENT '数量',
+    dosage VARCHAR(100) COMMENT '用法用量',
+    unit_price DECIMAL(10,2) COMMENT '单价',
+    subtotal DECIMAL(10,2) COMMENT '小计',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (prescription_id) REFERENCES prescription(id),
+    FOREIGN KEY (drug_id) REFERENCES drug(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处方明细表';
+
+CREATE TABLE IF NOT EXISTS treatment_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    medical_record_id BIGINT NOT NULL COMMENT '病历ID',
+    treatment_date DATE NOT NULL COMMENT '治疗日期',
+    treatment_type VARCHAR(50) COMMENT '治疗类型: INJECTION-注射, INFUSION-输液, SURGERY-手术, NURSING-护理, OTHER-其他',
+    treatment_content TEXT COMMENT '治疗内容',
+    operator_id BIGINT NOT NULL COMMENT '操作人ID',
+    remark VARCHAR(500) COMMENT '备注',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待执行, IN_PROGRESS-进行中, COMPLETED-已完成',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (medical_record_id) REFERENCES medical_record(id),
+    FOREIGN KEY (operator_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='治疗记录表';
+
+CREATE TABLE IF NOT EXISTS follow_up (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    medical_record_id BIGINT NOT NULL COMMENT '病历ID',
+    plan_date DATE NOT NULL COMMENT '计划随访日期',
+    actual_date DATE COMMENT '实际随访日期',
+    follow_up_type VARCHAR(50) COMMENT '随访类型: PHONE-电话, WECHAT-微信, VISIT-上门',
+    content TEXT COMMENT '随访内容',
+    operator_id BIGINT NOT NULL COMMENT '操作人ID',
+    result VARCHAR(500) COMMENT '随访结果',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待随访, COMPLETED-已完成, CANCELLED-已取消',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (medical_record_id) REFERENCES medical_record(id),
+    FOREIGN KEY (operator_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='随访表';
+
+CREATE TABLE IF NOT EXISTS notification (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT COMMENT '接收用户ID',
+    title VARCHAR(200) NOT NULL COMMENT '通知标题',
+    content TEXT COMMENT '通知内容',
+    type VARCHAR(50) COMMENT '通知类型: APPOINTMENT-预约, FOLLOW_UP-随访, INVENTORY-库存, APPROVAL-审批, MAINTENANCE-设备维护',
+    is_read TINYINT(1) DEFAULT 0 COMMENT '是否已读',
+    related_id BIGINT COMMENT '关联ID',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='通知表';
+
+CREATE TABLE IF NOT EXISTS budget (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    department_id BIGINT NOT NULL COMMENT '科室ID',
+    year INT NOT NULL COMMENT '年份',
+    month INT COMMENT '月份(为空表示年度预算)',
+    budget_type VARCHAR(50) NOT NULL COMMENT '预算类型: TREATMENT-诊疗预算, DRUG-药品采购预算',
+    budget_amount DECIMAL(12,2) NOT NULL COMMENT '预算金额',
+    used_amount DECIMAL(12,2) DEFAULT 0.00 COMMENT '已使用金额',
+    status VARCHAR(20) DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE-有效, EXPIRED-已过期',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (department_id) REFERENCES department(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预算表';
+
+CREATE TABLE IF NOT EXISTS approval (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    approval_type VARCHAR(50) NOT NULL COMMENT '审批类型: BUDGET-预算超支审批, PURCHASE-采购审批, OTHER-其他',
+    related_id BIGINT NOT NULL COMMENT '关联业务ID',
+    title VARCHAR(200) NOT NULL COMMENT '审批标题',
+    reason TEXT COMMENT '申请原因',
+    applicant_id BIGINT NOT NULL COMMENT '申请人ID',
+    current_approver_id BIGINT COMMENT '当前审批人ID',
+    approval_level INT DEFAULT 1 COMMENT '审批层级',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待审批, APPROVED-已通过, REJECTED-已拒绝',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (applicant_id) REFERENCES user(id),
+    FOREIGN KEY (current_approver_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批表';
+
+CREATE TABLE IF NOT EXISTS approval_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    approval_id BIGINT NOT NULL COMMENT '审批ID',
+    approver_id BIGINT NOT NULL COMMENT '审批人ID',
+    approval_level INT NOT NULL COMMENT '审批层级',
+    opinion TEXT COMMENT '审批意见',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待审批, APPROVED-已通过, REJECTED-已拒绝',
+    approval_time DATETIME COMMENT '审批时间',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (approval_id) REFERENCES approval(id),
+    FOREIGN KEY (approver_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批记录表';
+
+CREATE TABLE IF NOT EXISTS medical_device (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL COMMENT '设备名称',
+    code VARCHAR(50) COMMENT '设备编码',
+    category VARCHAR(50) COMMENT '设备分类: DIAGNOSTIC-诊疗仪, DETECTOR-检测仪, TREATMENT-治疗设备, OTHER-其他',
+    specification VARCHAR(100) COMMENT '规格型号',
+    manufacturer VARCHAR(100) COMMENT '生产厂家',
+    purchase_date DATE COMMENT '购买日期',
+    purchase_price DECIMAL(12,2) COMMENT '购买价格',
+    use_years INT COMMENT '使用年限',
+    location VARCHAR(100) COMMENT '存放位置',
+    status VARCHAR(20) DEFAULT 'NORMAL' COMMENT '状态: NORMAL-正常, MAINTENANCE-维护中, FAULT-故障, SCRAPPED-报废',
+    last_maintenance_date DATE COMMENT '上次维护日期',
+    next_maintenance_date DATE COMMENT '下次维护日期',
+    maintenance_cycle INT DEFAULT 30 COMMENT '维护周期(天)',
+    maintenance_count INT DEFAULT 0 COMMENT '维护次数',
+    repair_count INT DEFAULT 0 COMMENT '维修次数',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='医疗设备表';
+
+CREATE TABLE IF NOT EXISTS device_maintenance (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    device_id BIGINT NOT NULL COMMENT '设备ID',
+    maintenance_type VARCHAR(50) COMMENT '维护类型: INSPECTION-巡检, MAINTENANCE-保养, REPAIR-维修',
+    plan_date DATE NOT NULL COMMENT '计划日期',
+    actual_date DATE COMMENT '实际日期',
+    content TEXT COMMENT '维护内容',
+    operator_id BIGINT COMMENT '操作人ID',
+    result VARCHAR(500) COMMENT '维护结果',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-待执行, IN_PROGRESS-进行中, COMPLETED-已完成',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (device_id) REFERENCES medical_device(id),
+    FOREIGN KEY (operator_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='设备维护记录表';
+
+CREATE TABLE IF NOT EXISTS inventory_check (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    check_type VARCHAR(50) NOT NULL COMMENT '盘点类型: DRUG-药品盘点, DEVICE-设备盘点',
+    check_date DATE NOT NULL COMMENT '盘点日期',
+    operator_id BIGINT NOT NULL COMMENT '操作人ID',
+    status VARCHAR(20) DEFAULT 'PENDING' COMMENT '状态: PENDING-进行中, COMPLETED-已完成',
+    total_count INT DEFAULT 0 COMMENT '盘点总数',
+    match_count INT DEFAULT 0 COMMENT '账实相符数量',
+    mismatch_count INT DEFAULT 0 COMMENT '账实不符数量',
+    remark VARCHAR(1000) COMMENT '差异说明',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (operator_id) REFERENCES user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='盘点记录表';
+
+CREATE TABLE IF NOT EXISTS inventory_check_item (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    check_id BIGINT NOT NULL COMMENT '盘点ID',
+    item_type VARCHAR(50) NOT NULL COMMENT '物品类型: DRUG-药品, DEVICE-设备',
+    item_id BIGINT NOT NULL COMMENT '物品ID',
+    item_name VARCHAR(100) COMMENT '物品名称',
+    book_quantity INT COMMENT '账面数量',
+    actual_quantity INT COMMENT '实际数量',
+    difference INT COMMENT '差异数量',
+    difference_type VARCHAR(50) COMMENT '差异类型: MATCH-相符, SURPLUS-盘盈, SHORTAGE-盘亏',
+    remark VARCHAR(500) COMMENT '备注',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (check_id) REFERENCES inventory_check(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='盘点明细表';
+
+INSERT INTO department (name, description) VALUES 
+('内科', '负责宠物内科疾病的诊断和治疗'),
+('外科', '负责宠物外科手术和创伤处理'),
+('皮肤科', '负责宠物皮肤疾病的诊断和治疗'),
+('眼科', '负责宠物眼科疾病的诊断和治疗'),
+('牙科', '负责宠物牙科疾病的诊断和治疗'),
+('药房', '负责药品的管理和发放'),
+('检验科', '负责宠物的检验和检测');
+
+INSERT INTO user (username, password, name, gender, phone, email, role, department_id, status) VALUES 
+('admin', '$2a$10$N.zmd5K9r8q8vN.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K', '系统管理员', 'MALE', '13800138000', 'admin@pethospital.com', 'ADMIN', NULL, 'ACTIVE'),
+('doctor1', '$2a$10$N.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K', '张医生', 'MALE', '13800138001', 'doctor1@pethospital.com', 'DOCTOR', 1, 'ACTIVE'),
+('doctor2', '$2a$10$N.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K', '李医生', 'FEMALE', '13800138002', 'doctor2@pethospital.com', 'DOCTOR', 2, 'ACTIVE'),
+('nurse1', '$2a$10$N.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K', '王护士', 'FEMALE', '13800138003', 'nurse1@pethospital.com', 'NURSE', 1, 'ACTIVE'),
+('pharmacist1', '$2a$10$N.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K.zmd5K', '赵药师', 'MALE', '13800138004', 'pharmacist1@pethospital.com', 'PHARMACIST', 6, 'ACTIVE');
+
+INSERT INTO drug (name, code, category, specification, unit, manufacturer, purchase_price, sale_price, stock_quantity, min_stock, status) VALUES 
+('阿莫西林胶囊', 'DRG001', '抗生素', '0.25g*24粒', '盒', '某制药厂', 15.50, 25.00, 100, 20, 'ACTIVE'),
+('头孢氨苄片', 'DRG002', '抗生素', '0.125g*12片', '盒', '某制药厂', 12.00, 20.00, 80, 20, 'ACTIVE'),
+('红霉素软膏', 'DRG003', '外用药', '10g/支', '支', '某制药厂', 5.00, 10.00, 150, 30, 'ACTIVE'),
+('宠物专用感冒药', 'DRG004', '感冒药', '10ml*10袋', '盒', '某宠物药品厂', 25.00, 45.00, 50, 15, 'ACTIVE'),
+('宠物驱虫药', 'DRG005', '驱虫药', '6片/盒', '盒', '某宠物药品厂', 30.00, 55.00, 30, 10, 'ACTIVE');
+
+INSERT INTO medical_device (name, code, category, specification, manufacturer, purchase_date, purchase_price, use_years, location, status, maintenance_cycle) VALUES 
+('宠物专用X光机', 'DEV001', 'DETECTOR', 'DX-100', '某医疗设备公司', '2023-01-15', 50000.00, 10, '检验科', 'NORMAL', 30),
+('宠物血常规检测仪', 'DEV002', 'DETECTOR', 'BC-100', '某医疗设备公司', '2023-02-20', 30000.00, 8, '检验科', 'NORMAL', 30),
+('宠物B超仪', 'DEV003', 'DIAGNOSTIC', 'US-200', '某医疗设备公司', '2023-03-10', 80000.00, 10, '内科', 'NORMAL', 30),
+('手术无影灯', 'DEV004', 'TREATMENT', 'SL-500', '某医疗设备公司', '2023-04-05', 15000.00, 10, '外科', 'NORMAL', 30),
+('麻醉机', 'DEV005', 'TREATMENT', 'AM-300', '某医疗设备公司', '2023-05-12', 60000.00, 10, '外科', 'NORMAL', 30);
